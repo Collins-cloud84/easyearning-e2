@@ -1,0 +1,202 @@
+<!-- index.html - Full single-file web app using Firebase
+  Steps to run:
+    1. Create a Firebase project at https://console.firebase.google.com/
+    2. Enable Authentication -> Email/Password
+    3. Create Firestore (Native mode)
+    4. Enable Firebase Storage
+    5. Copy your firebaseConfig and paste in the firebaseConfig object below
+    6. Serve this file (open in browser or host)
+    7. IMPORTANT: set Firestore and Storage security rules before going public
+-->
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Easy Earning — Community</title>
+  <style>
+    :root{
+      --accent:#7c5cff;
+      --accent-2:#ff7ab6;
+      --bg:#f7f9ff;
+      --card:#ffffff;
+      --muted:#666;
+      --success:#28a745;
+    }
+    *{box-sizing:border-box}
+    body{
+      margin:0;
+      font-family: Inter, system-ui, Arial;
+      background: linear-gradient(180deg,#f0f4ff 0%, #fff 60%);
+      color:#111;
+      min-height:100vh;
+      display:flex;
+      flex-direction:column;
+      gap:16px;
+      align-items:center;
+      padding:20px;
+    }
+
+    header{
+      width:100%;
+      max-width:1100px;
+      display:flex;
+      gap:12px;
+      align-items:center;
+      justify-content:space-between;
+    }
+    .logo{
+      display:flex;align-items:center;gap:12px;
+    }
+    .logo .mark{
+      width:56px;height:56px;border-radius:12px;
+      background:linear-gradient(135deg,var(--accent),var(--accent-2));
+      display:flex;align-items:center;justify-content:center;color:#fff;font-weight:700;font-size:20px;
+      box-shadow:0 8px 24px rgba(124,92,255,0.18);
+    }
+    .app-title{font-size:18px;font-weight:700}
+    .small{font-size:12px;color:var(--muted)}
+    nav{display:flex;gap:10px;align-items:center}
+
+    button {
+      background:var(--accent);
+      border:none;color:white;padding:10px 14px;border-radius:10px;
+      cursor:pointer;font-weight:600;
+    }
+    button.ghost{background:transparent;color:var(--accent);border:2px solid rgba(124,92,255,0.12)}
+    button.red{background:#ff6b6b}
+    .container{
+      width:100%;max-width:1100px;display:grid;grid-template-columns:1fr 360px;gap:16px;
+      align-items:start;
+    }
+
+    /* main column */
+    main{
+      background:transparent;
+    }
+    .card{
+      background:var(--card);border-radius:14px;padding:16px;box-shadow:0 6px 18px rgba(16,24,40,0.06);
+      margin-bottom:16px;
+    }
+    .upload-area{
+      display:flex;gap:12px;flex-wrap:wrap;align-items:center;
+    }
+    input[type="file"]{display:none}
+    .uploader{
+      border:2px dashed rgba(124,92,255,0.14);
+      border-radius:12px;padding:14px;width:100%;display:flex;align-items:center;gap:12px;
+      justify-content:space-between;
+    }
+
+    .gallery{
+      display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px;
+    }
+    .media-card{border-radius:12px;overflow:hidden;background:#fafbff;position:relative}
+    .media-card img, .media-card video{width:100%;height:220px;object-fit:cover;display:block}
+    .media-meta{display:flex;justify-content:space-between;padding:8px 10px;align-items:center}
+    .like-btn{background:transparent;border:none;color:var(--muted);cursor:pointer;font-weight:700}
+    .like-count{font-weight:700;color:var(--accent)}
+
+    /* sidebar */
+    aside{
+      display:flex;flex-direction:column;gap:10px;
+    }
+    .profile{
+      display:flex;gap:12px;align-items:center;
+    }
+    .avatar{
+      width:72px;height:72px;border-radius:14px;background:linear-gradient(135deg,var(--accent),var(--accent-2));
+      display:flex;align-items:center;justify-content:center;color:#fff;font-weight:800;font-size:22px;
+    }
+    .balance{font-size:22px;font-weight:800;color:var(--success)}
+    .progress{height:10px;background:#eee;border-radius:999px;overflow:hidden;margin-top:8px}
+    .progress > i{display:block;height:100%;background:linear-gradient(90deg,var(--accent),var(--accent-2));width:0%}
+
+    /* responsive */
+    @media (max-width:900px){
+      .container{grid-template-columns:1fr; padding-bottom:60px}
+      aside{order:2}
+    }
+
+    /* modal styles */
+    .modal{display:none;position:fixed;inset:0;background:rgba(0,0,0,0.45);align-items:center;justify-content:center;z-index:50}
+    .modal.open{display:flex}
+    .modal .dialog{background:white;padding:18px;border-radius:12px;width:92%;max-width:420px}
+    .row{display:flex;gap:8px;align-items:center}
+    label{font-size:13px;color:var(--muted);display:block;margin-bottom:6px}
+    input[type="text"], input[type="email"], input[type="number"]{
+      width:100%;padding:10px;border-radius:8px;border:1px solid #eee;background:#fafafa
+    }
+    small.help{display:block;color:var(--muted);margin-top:6px}
+    .muted{color:var(--muted)}
+    .username-edit{display:flex;gap:8px;align-items:center}
+
+    footer{max-width:1100px;width:100%;text-align:center;color:var(--muted);padding:8px 0}
+  </style>
+</head>
+<body>
+
+  <header>
+    <div class="logo">
+      <div class="mark">e²</div>
+      <div>
+        <div class="app-title">Easy Earning</div>
+        <div class="small">Upload • Like • Track earnings</div>
+      </div>
+    </div>
+
+    <nav>
+      <div id="user-controls" style="display:flex;gap:8px;align-items:center">
+        <button id="open-deposit">Deposit</button>
+        <button id="btn-signout" class="ghost" style="display:none">Sign out</button>
+        <button id="btn-signin" class="ghost">Sign in / Sign up</button>
+      </div>
+    </nav>
+  </header>
+
+  <div class="container">
+    <main>
+      <section class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center">
+          <div>
+            <h2 style="margin:0">Latest Uploads</h2>
+            <div class="small">Photos & videos uploaded by the community</div>
+          </div>
+          <div>
+            <button id="btn-refresh" class="ghost">Refresh</button>
+          </div>
+        </div>
+
+        <div style="margin-top:12px" class="uploader card" id="uploader">
+          <div>
+            <strong id="uploader-msg">Not signed in</strong>
+            <div class="small">Sign in to upload images or videos</div>
+          </div>
+          <div style="display:flex;gap:8px;align-items:center">
+            <label for="fileInput" style="cursor:pointer" id="chooseLabel"><button id="chooseBtn" class="ghost">Choose</button></label>
+            <input type="file" id="fileInput" accept="image/,video/">
+            <button id="uploadBtn" disabled>Upload</button>
+          </div>
+        </div>
+
+        <div id="gallery" class="gallery" style="margin-top:12px"></div>
+      </section>
+
+      <section class="card">
+        <h3 style="margin:0">How Likes & Balance Work</h3>
+        <p class="small muted">Each like increases the post's like count. You (or the admin) can credit users for actions by using the deposit modal (for testing). Replace the deposit flow with a real payment gateway (M-Pesa, Stripe, etc.) when ready.</p>
+      </section>
+    </main>
+
+    <aside>
+      <div class="card profile">
+        <div class="avatar" id="avatarInitials">?</div>
+        <div style="flex:1">
+          <div style="display:flex;justify-content:space-between;align-items:center">
+            <div>
+              <div id="displayName" style="font-weight:700">Guest</div>
+              <div class="small muted" id="displayEmail">Not signed in</div>
+            </div>
+            <div style="text-align:right">
+              <div class="small muted">Balance</div>
+              <div class="balance" id="balance
